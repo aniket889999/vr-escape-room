@@ -1,0 +1,13 @@
+{
+  "name": "vr-escape-room",
+  "version": "1.0.0",
+  "description": "The Archivist's Study — an immersive WebXR escape room with keyboard, VR controller and webcam hand-gesture controls.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server -p 8080 -c-1",
+    "test": "node tests/gesture.test.mjs",
+    "test:e2e": "python3 tests/e2e_playthrough.py http://localhost:8080"
+  },
+  "keywords": ["webxr", "vr", "three.js", "escape-room", "mediapipe", "hand-tracking", "gesture-control"],
+  "license": "MIT"
+}

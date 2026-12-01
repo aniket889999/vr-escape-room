@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Archivist's Study — VR Escape Room</title>
+  <meta name="description" content="Immersive WebXR escape room with keyboard, VR controller and webcam hand-gesture controls." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23120e0a%27/%3E%3Ccircle cx=%2726%27 cy=%2732%27 r=%2711%27 fill=%27none%27 stroke=%27%23f3cf72%27 stroke-width=%275%27/%3E%3Cpath d=%27M37 32h18M48 32v8M54 32v6%27 stroke=%27%23f3cf72%27 stroke-width=%275%27/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div id="objective" class="panel"><span class="label">Objective</span><span id="objective-text">—</span></div>
+      <div id="timer" class="panel mono">15:00</div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="toast"></div>
+    <div class="hud-bottom">
+      <div id="inventory" class="panel"><span class="label">Inventory</span><div id="inv-slots"></div></div>
+      <div id="hud-keys" class="panel small">
+        <b>W</b> fwd · <b>S</b> back · <b>A</b>/<b>D</b> strafe · <b>Mouse</b> look · <b>E</b>/<b>Click</b> use · <b>H</b> hint · <b>G</b> gestures · <b>Esc</b> pause
+      </div>
+    </div>
+  </div>
+
+  <!-- Gesture camera panel -->
+  <div id="gesture-panel" class="hidden">
+    <div class="gp-head"><span>Hand gestures</span><span id="gesture-fps" class="mono">–</span></div>
+    <div class="gp-view">
+      <video id="gesture-video" playsinline muted></video>
+      <canvas id="gesture-canvas"></canvas>
+    </div>
+    <div id="gesture-label" class="mono">Starting camera…</div>
+  </div>
+
+  <!-- Start screen -->
+  <section id="screen-start" class="screen">
+    <div class="card">
+      <h1>The Archivist's Study</h1>
+      <p class="sub">An immersive VR escape room</p>
+      <p class="story">Professor Ilse Varga vanished the night every clock in her house stopped. Her study has been sealed ever since. You have <b>15 minutes</b> to restore power, crack her puzzles and get out.</p>
+      <div class="grid2">
+        <div>
+          <h3>Keyboard + mouse</h3>
+          <table class="keys">
+            <tr><td><kbd>W</kbd></td><td>Move forward</td></tr>
+            <tr><td><kbd>S</kbd></td><td>Move back</td></tr>
+            <tr><td><kbd>A</kbd> / <kbd>D</kbd></td><td>Strafe left / right <small>(swappable)</small></td></tr>
+            <tr><td><kbd>Mouse</kbd> / <kbd>←</kbd><kbd>→</kbd></td><td>Look / turn</td></tr>
+            <tr><td><kbd>E</kbd> / <kbd>Click</kbd></td><td>Interact</td></tr>
+            <tr><td><kbd>Shift</kbd></td><td>Walk faster</td></tr>
+            <tr><td><kbd>H</kbd></td><td>Hint (−30 s)</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3>Hand gestures (webcam)</h3>
+          <table class="keys">
+            <tr><td>☝️ 1 finger</td><td>Forward (W)</td></tr>
+            <tr><td>✌️ 2 fingers</td><td>Back (S)</td></tr>
+            <tr><td>3 fingers</td><td>Left (A)</td></tr>
+            <tr><td>4 fingers</td><td>Right (D)</td></tr>
+            <tr><td>🖐️ Open palm</td><td>Look — move hand left / right</td></tr>
+            <tr><td>✊ Fist</td><td>Stop</td></tr>
+            <tr><td>🤏 Pinch</td><td>Interact</td></tr>
+          </table>
+        </div>
+      </div>
+      <p class="vrnote">VR headset (Quest etc.): left stick moves, right stick snap-turns, trigger or hand-pinch interacts.</p>
+      <div class="row">
+        <button id="btn-start" class="primary">Enter the study</button>
+        <button id="btn-gesture">Enable hand gestures</button>
+        <span id="vr-slot"></span>
+        <button id="btn-settings" class="ghost">Settings</button>
+      </div>
+      <p id="best" class="small muted"></p>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="screen-pause" class="screen hidden">
+    <div class="card narrow">
+      <h2>Paused</h2>
+      <div class="col">
+        <button id="btn-resume" class="primary">Resume</button>
+        <button id="btn-pause-settings">Settings</button>
+        <button id="btn-restart">Restart room</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="screen-settings" class="screen hidden">
+    <div class="card narrow">
+      <h2>Settings</h2>
+      <label class="field">Mouse sensitivity <input id="set-sens" type="range" min="0.4" max="2.5" step="0.1" value="1" /></label>
+      <label class="field">Master volume <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.7" /></label>
+      <label class="field check"><input id="set-swap" type="checkbox" /> Swap A / D (A = right, D = left)</label>
+      <label class="field">Gesture mode
+        <select id="set-gmode">
+          <option value="fingers">Finger count (1–4 = W S A D)</option>
+          <option value="joystick">Joystick (move palm up/down/left/right)</option>
+        </select>
+      </label>
+      <label class="field check"><input id="set-invert" type="checkbox" /> Invert mouse Y</label>
+      <div class="row"><button id="btn-settings-close" class="primary">Done</button></div>
+    </div>
+  </section>
+
+  <!-- End -->
+  <section id="screen-end" class="screen hidden">
+    <div class="card narrow">
+      <h2 id="end-title">You escaped!</h2>
+      <p id="end-text"></p>
+      <div id="end-stats" class="stats"></div>
+      <div class="row"><button id="btn-again" class="primary">Play again</button></div>
+    </div>
+  </section>
+
+  <div id="loading" class="screen"><div class="spinner"></div><p>Building the study…</p></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
